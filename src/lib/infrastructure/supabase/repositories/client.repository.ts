@@ -1,0 +1,87 @@
+/**
+ * Supabase Repository 구현 - Client
+ */
+
+import type { SupabaseClient } from '../client';
+import type { Client } from '@/lib/domain/types';
+import type { IClientRepository } from '@/lib/domain/repositories/interfaces';
+import type { JsonObject } from '@/lib/domain/types';
+
+export class SupabaseClientRepository implements IClientRepository {
+  constructor(private readonly db: SupabaseClient) {}
+
+  async findById(id: string): Promise<Client | null> {
+    const { data, error } = await this.db
+      .from('clients')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error || !data) return null;
+    return data as unknown as Client;
+  }
+
+  async findByOrganizationId(organizationId: string): Promise<Client[]> {
+    const { data, error } = await this.db
+      .from('clients')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .order('name');
+
+    if (error) throw new Error(`clients 조회 실패: ${error.message}`);
+    return (data ?? []) as unknown as Client[];
+  }
+
+  async findActiveByOrganizationId(organizationId: string): Promise<Client[]> {
+    const { data, error } = await this.db
+      .from('clients')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .eq('is_active', true)
+      .order('name');
+
+    if (error) throw new Error(`활성 clients 조회 실패: ${error.message}`);
+    return (data ?? []) as unknown as Client[];
+  }
+
+  async create(data: {
+    organization_id: string;
+    name: string;
+    contact_name?: string | null;
+    contact_email?: string | null;
+    contact_phone?: string | null;
+    address?: string | null;
+    notes?: string | null;
+    metadata?: JsonObject;
+  }): Promise<Client> {
+    const { data: row, error } = await this.db
+      .from('clients')
+      .insert(data)
+      .select()
+      .single();
+
+    if (error || !row) throw new Error(`client 생성 실패: ${error?.message}`);
+    return row as unknown as Client;
+  }
+
+  async update(id: string, data: Partial<{
+    name: string;
+    contact_name: string | null;
+    contact_email: string | null;
+    contact_phone: string | null;
+    address: string | null;
+    notes: string | null;
+    metadata: JsonObject;
+    is_active: boolean;
+  }>): Promise<Client> {
+    const { data: row, error } = await this.db
+      .from('clients')
+      .update(data)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error || !row) throw new Error(`client 수정 실패: ${error?.message}`);
+    return row as unknown as Client;
+  }
+}
